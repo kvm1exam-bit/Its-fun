@@ -1,0 +1,2719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KINETIX LABS | Interactive Chemical Kinetics Simulator & Games</title>
+    <meta name="description" content="An interactive laboratory dashboard with a particle collision sandbox, rate law mystery game, and activation energy visualizations.">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Outfit:wght@300;400;500;600;700;800&display=swap');
+
+        :root {
+            --bg-primary: #07080c;
+            --bg-secondary: #0e111a;
+            --bg-card: rgba(16, 20, 32, 0.65);
+            --border-glow: rgba(0, 240, 255, 0.15);
+            --border-light: rgba(255, 255, 255, 0.08);
+            
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --text-muted: #475569;
+            
+            /* Neon Glow Palette representing reagents and energy */
+            --accent-a: #00f0ff;      /* Cyan - Reactant A */
+            --accent-b: #ff007f;      /* Pink - Reactant B */
+            --accent-c: #39ff14;      /* Green - Product C */
+            --accent-energy: #ffd700; /* Gold - Transition State / Energy */
+            --accent-purple: #8b5cf6; /* Indigo - Catalysts / UI elements */
+            
+            --glow-a: 0 0 15px rgba(0, 240, 255, 0.4);
+            --glow-b: 0 0 15px rgba(255, 0, 127, 0.4);
+            --glow-c: 0 0 15px rgba(57, 255, 20, 0.4);
+            --glow-energy: 0 0 15px rgba(255, 215, 0, 0.4);
+            --glow-purple: 0 0 15px rgba(139, 92, 246, 0.4);
+            
+            --font-sans: 'Outfit', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(139, 92, 246, 0.08) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(0, 240, 255, 0.06) 0px, transparent 50%);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            min-height: 100vh;
+            overflow-x: hidden;
+            line-height: 1.5;
+        }
+
+        /* Scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-primary);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--text-muted);
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-secondary);
+        }
+
+        /* Layout Utilities */
+        .container {
+            max-width: 1440px;
+            margin: 0 auto;
+            padding: 1.5rem;
+        }
+
+        /* Header styling */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.25rem 2rem;
+            background: rgba(10, 12, 20, 0.8);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border-light);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .brand-icon {
+            width: 2.25rem;
+            height: 2.25rem;
+            background: linear-gradient(135deg, var(--accent-a), var(--accent-purple));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: var(--glow-a);
+            animation: rotateAtom 6s linear infinite;
+        }
+
+        @keyframes rotateAtom {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .brand-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            background: linear-gradient(to right, #ffffff, var(--accent-a));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand-badge {
+            background: rgba(139, 92, 246, 0.15);
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            color: var(--accent-purple);
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-light);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-family: var(--font-mono);
+            font-size: 0.9rem;
+        }
+
+        .stat-value {
+            color: var(--accent-a);
+            font-weight: 700;
+        }
+
+        .btn-icon {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-light);
+            color: var(--text-secondary);
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: var(--transition);
+        }
+
+        .btn-icon:hover {
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--text-secondary);
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.1);
+        }
+
+        /* Tabs Navigation */
+        .tabs {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            background: rgba(14, 17, 26, 0.8);
+            padding: 0.5rem;
+            border-radius: 12px;
+            border: 1px solid var(--border-light);
+            max-width: fit-content;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: var(--transition);
+        }
+
+        .tab-btn:hover {
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .tab-btn.active {
+            color: var(--accent-a);
+            background: rgba(0, 240, 255, 0.08);
+            border: 1px solid rgba(0, 240, 255, 0.2);
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.05);
+        }
+
+        /* Dashboard Cards and Layout */
+        .grid-container {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 1.5rem;
+            min-height: calc(100vh - 200px);
+        }
+
+        @media (max-width: 1024px) {
+            .grid-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-light);
+            border-radius: 16px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--border-glow), transparent);
+        }
+
+        .card-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border-light);
+            padding-bottom: 0.75rem;
+        }
+
+        .card-title-icon {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .card-badge {
+            font-size: 0.75rem;
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            font-family: var(--font-mono);
+        }
+
+        /* Interactive Sandbox Area */
+        .sandbox-display {
+            display: grid;
+            grid-template-columns: 3fr 2fr;
+            gap: 1rem;
+            min-height: 420px;
+        }
+
+        @media (max-width: 768px) {
+            .sandbox-display {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .reaction-chamber {
+            background: #040508;
+            border: 2px solid var(--border-light);
+            border-radius: 12px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
+            height: 380px;
+        }
+
+        .chamber-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .chamber-overlay {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            pointer-events: none;
+        }
+
+        .chamber-tag {
+            background: rgba(0, 0, 0, 0.75);
+            border: 1px solid var(--border-light);
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .color-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .color-dot.a { background: var(--accent-a); box-shadow: var(--glow-a); }
+        .color-dot.b { background: var(--accent-b); box-shadow: var(--glow-b); }
+        .color-dot.c { background: var(--accent-c); box-shadow: var(--glow-c); }
+
+        .graph-container {
+            background: rgba(5, 7, 12, 0.9);
+            border: 1px solid var(--border-light);
+            border-radius: 12px;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .graph-canvas {
+            width: 100%;
+            height: 220px;
+        }
+
+        /* Control Panel Grid */
+        .control-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.25rem;
+        }
+
+        .slider-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .slider-val {
+            font-family: var(--font-mono);
+            color: var(--accent-a);
+            font-weight: 500;
+        }
+
+        /* Custom Styled Range Sliders */
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            background: var(--text-muted);
+            border-radius: 3px;
+            outline: none;
+            transition: var(--transition);
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--accent-a);
+            cursor: pointer;
+            box-shadow: var(--glow-a);
+            transition: var(--transition);
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        /* Toggle Buttons and General Buttons */
+        .btn-group {
+            display: flex;
+            gap: 0.75rem;
+        }
+
+        .btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-light);
+            color: var(--text-primary);
+            padding: 0.6rem 1.25rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            transition: var(--transition);
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--text-secondary);
+        }
+
+        .btn:active {
+            transform: scale(0.97);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, rgba(0, 240, 255, 0.2), rgba(139, 92, 246, 0.2));
+            border: 1px solid rgba(0, 240, 255, 0.4);
+            color: var(--accent-a);
+            box-shadow: 0 4px 15px rgba(0, 240, 255, 0.05);
+        }
+
+        .btn-primary:hover {
+            background: linear-gradient(135deg, rgba(0, 240, 255, 0.35), rgba(139, 92, 246, 0.35));
+            border-color: var(--accent-a);
+            box-shadow: 0 4px 20px rgba(0, 240, 255, 0.2);
+            color: #fff;
+        }
+
+        .btn-success {
+            background: rgba(57, 255, 20, 0.1);
+            border: 1px solid rgba(57, 255, 20, 0.3);
+            color: var(--accent-c);
+        }
+
+        .btn-success:hover {
+            background: rgba(57, 255, 20, 0.2);
+            border-color: var(--accent-c);
+            box-shadow: var(--glow-c);
+        }
+
+        .btn-danger {
+            background: rgba(255, 0, 127, 0.1);
+            border: 1px solid rgba(255, 0, 127, 0.3);
+            color: var(--accent-b);
+        }
+
+        .btn-danger:hover {
+            background: rgba(255, 0, 127, 0.2);
+            border-color: var(--accent-b);
+            box-shadow: var(--glow-b);
+        }
+
+        /* Rate Law Game Styles */
+        .game-layout {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 768px) {
+            .game-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .level-banner {
+            background: linear-gradient(90deg, rgba(139, 92, 246, 0.15) 0%, transparent 100%);
+            border-left: 4px solid var(--accent-purple);
+            padding: 0.75rem 1rem;
+            border-radius: 0 8px 8px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .level-stats {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .reaction-equation {
+            font-size: 1.5rem;
+            font-weight: 700;
+            text-align: center;
+            padding: 1.5rem;
+            background: rgba(255,255,255,0.02);
+            border-radius: 12px;
+            border: 1px solid var(--border-light);
+            letter-spacing: 1px;
+            margin: 0.5rem 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .trials-table-wrapper {
+            overflow-y: auto;
+            border: 1px solid var(--border-light);
+            border-radius: 8px;
+            max-height: 240px;
+        }
+
+        .trials-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            text-align: left;
+        }
+
+        .trials-table th, .trials-table td {
+            padding: 0.75rem;
+            border-bottom: 1px solid var(--border-light);
+        }
+
+        .trials-table th {
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text-secondary);
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .trials-table tr:hover td {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        /* Guess / Solve Form */
+        .solve-panel {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-light);
+            border-radius: 12px;
+            padding: 1.25rem;
+        }
+
+        .solve-form {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+
+        .input-group label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .select-input, .text-input {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-light);
+            color: var(--text-primary);
+            padding: 0.6rem;
+            border-radius: 8px;
+            font-family: var(--font-mono);
+            outline: none;
+            transition: var(--transition);
+        }
+
+        .select-input:focus, .text-input:focus {
+            border-color: var(--accent-purple);
+            box-shadow: 0 0 10px rgba(139, 92, 246, 0.2);
+        }
+
+        /* Activation Energy / Arrhenius Styles */
+        .activation-curves {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 768px) {
+            .activation-curves {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .curve-card {
+            background: rgba(5, 7, 12, 0.6);
+            border: 1px solid var(--border-light);
+            border-radius: 12px;
+            padding: 1rem;
+        }
+
+        .curve-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .stats-panel {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 0.75rem;
+            margin-top: 0.5rem;
+        }
+
+        .stat-box {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-light);
+            border-radius: 8px;
+            padding: 0.75rem;
+            text-align: center;
+        }
+
+        .stat-box-lbl {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.25rem;
+        }
+
+        .stat-box-val {
+            font-family: var(--font-mono);
+            font-size: 1.1rem;
+            font-weight: 700;
+        }
+
+        /* Learn Sidebar styling */
+        .learn-box {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .info-block {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-light);
+            border-radius: 12px;
+            padding: 1rem;
+            transition: var(--transition);
+        }
+
+        .info-block:hover {
+            border-color: rgba(255, 255, 255, 0.15);
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .info-header {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--accent-a);
+        }
+
+        .info-content {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .equation-block {
+            margin-top: 0.5rem;
+            background: rgba(0,0,0,0.3);
+            padding: 0.5rem;
+            border-radius: 6px;
+            text-align: center;
+            font-family: var(--font-mono);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.03);
+        }
+
+        /* Tab contents hidden state */
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.4s ease forwards;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Notification banner */
+        .game-feedback {
+            min-height: 38px;
+            display: flex;
+            align-items: center;
+            padding: 0.5rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            margin-top: 0.5rem;
+            transition: var(--transition);
+            opacity: 0;
+        }
+
+        .game-feedback.show {
+            opacity: 1;
+        }
+
+        .game-feedback.success {
+            background: rgba(57, 255, 20, 0.1);
+            border: 1px solid rgba(57, 255, 20, 0.3);
+            color: var(--accent-c);
+        }
+
+        .game-feedback.error {
+            background: rgba(255, 0, 127, 0.1);
+            border: 1px solid rgba(255, 0, 127, 0.3);
+            color: var(--accent-b);
+        }
+
+        /* Highlight Animation */
+        @keyframes reactiveGlow {
+            0% { box-shadow: 0 0 5px var(--accent-c); }
+            50% { box-shadow: 0 0 20px var(--accent-c); }
+            100% { box-shadow: 0 0 5px var(--accent-c); }
+        }
+
+        .reacting-flash {
+            animation: reactiveGlow 0.5s ease;
+        }
+
+        /* Modal styles for Game Completion or help */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: var(--transition);
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .modal {
+            background: var(--bg-secondary);
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            border-radius: 20px;
+            max-width: 500px;
+            width: 90%;
+            padding: 2rem;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.8), var(--glow-purple);
+            text-align: center;
+            transform: translateY(20px);
+            transition: var(--transition);
+        }
+
+        .modal-overlay.active .modal {
+            transform: translateY(0);
+        }
+
+        .modal-title {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--accent-purple);
+            margin-bottom: 1rem;
+        }
+
+        .modal-text {
+            color: var(--text-secondary);
+            margin-bottom: 1.5rem;
+            line-height: 1.6;
+        }
+
+        /* Responsive adjust for canvas height on small screen */
+        @media (max-width: 600px) {
+            .container {
+                padding: 0.75rem;
+            }
+            header {
+                flex-direction: column;
+                gap: 0.75rem;
+                align-items: flex-start;
+                padding: 1rem;
+            }
+            .header-controls {
+                width: 100%;
+                justify-content: space-between;
+            }
+            .tabs {
+                width: 100%;
+                overflow-x: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header Section -->
+    <header>
+        <div class="brand">
+            <div class="brand-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <path d="M8 12a4 4 0 1 1 8 0 4 4 0 0 1-8 0"></path>
+                </svg>
+            </div>
+            <h1 class="brand-title">KINETIX LABS</h1>
+            <span class="brand-badge">Academic Sim</span>
+        </div>
+        
+        <div class="header-controls">
+            <div class="stat-item" title="Earned points from Detective Game">
+                <span>Score:</span>
+                <span class="stat-value" id="global-score">0</span>
+            </div>
+            <div class="stat-item" title="Lab Level unlocked">
+                <span>Level:</span>
+                <span class="stat-value" id="global-level">1</span>
+            </div>
+            <button class="btn-icon" id="sound-toggle" title="Toggle Sound Synth">
+                <!-- Speaker icon -->
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="sound-icon">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                </svg>
+            </button>
+            <button class="btn-icon" id="help-toggle" title="Show Help & Tutorial">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- Tab Controls Navigation -->
+        <nav class="tabs">
+            <button class="tab-btn active" data-tab="tab-sandbox">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                </svg>
+                Reactant Sandbox
+            </button>
+            <button class="tab-btn" data-tab="tab-game">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                    <line x1="8" y1="21" x2="16" y2="21"></line>
+                    <line x1="12" y1="17" x2="12" y2="21"></line>
+                </svg>
+                Rate Law Detective
+            </button>
+            <button class="tab-btn" data-tab="tab-arrhenius">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 3v18h18M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"></path>
+                </svg>
+                Activation Energy Peak
+            </button>
+        </nav>
+
+        <!-- Main Content Area Grid -->
+        <main class="grid-container">
+            
+            <!-- Dynamic Main Section (changes depending on active tab) -->
+            <section class="main-column">
+                
+                <!-- TAB 1: REACTANT SANDBOX -->
+                <div id="tab-sandbox" class="tab-content active">
+                    <div class="card">
+                        <div class="card-title">
+                            <div class="card-title-icon">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-a)" stroke-width="2">
+                                    <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path>
+                                </svg>
+                                Collision Chamber Sandbox
+                            </div>
+                            <span class="card-badge" style="background: rgba(0, 240, 255, 0.1); color: var(--accent-a);">Real-time Physics</span>
+                        </div>
+
+                        <!-- Sandbox Side-by-Side Sim and Graph -->
+                        <div class="sandbox-display">
+                            <div class="reaction-chamber" id="chamber-container">
+                                <canvas id="sandbox-canvas" class="chamber-canvas"></canvas>
+                                <div class="chamber-overlay">
+                                    <span class="chamber-tag"><span class="color-dot a"></span>A Particles: <span id="lbl-a-count">0</span></span>
+                                    <span class="chamber-tag"><span class="color-dot b"></span>B Particles: <span id="lbl-b-count">0</span></span>
+                                    <span class="chamber-tag"><span class="color-dot c"></span>C Particles: <span id="lbl-c-count">0</span></span>
+                                </div>
+                            </div>
+                            
+                            <div class="graph-container">
+                                <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.5rem;">CONCENTRATION VS TIME</div>
+                                <canvas id="sandbox-graph" class="graph-canvas"></canvas>
+                                <div class="btn-group" style="margin-top: 0.5rem; justify-content: flex-end;">
+                                    <button class="btn btn-primary" id="btn-sandbox-reset">Reset Sim</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Sandbox Controls -->
+                        <div class="control-panel">
+                            <div class="control-grid">
+                                <div class="slider-group">
+                                    <div class="slider-label">
+                                        <span>Temperature (Kinetic Energy)</span>
+                                        <span class="slider-val" id="val-sandbox-temp">300 K</span>
+                                    </div>
+                                    <input type="range" id="slider-sandbox-temp" min="100" max="800" value="300">
+                                </div>
+
+                                <div class="slider-group">
+                                    <div class="slider-label">
+                                        <span>Reactant A Concentration</span>
+                                        <span class="slider-val" id="val-sandbox-conc-a">40</span>
+                                    </div>
+                                    <input type="range" id="slider-sandbox-conc-a" min="5" max="100" value="40">
+                                </div>
+
+                                <div class="slider-group">
+                                    <div class="slider-label">
+                                        <span>Reactant B Concentration</span>
+                                        <span class="slider-val" id="val-sandbox-conc-b">40</span>
+                                    </div>
+                                    <input type="range" id="slider-sandbox-conc-b" min="5" max="100" value="40">
+                                </div>
+
+                                <div class="slider-group">
+                                    <div class="slider-label">
+                                        <span>Activation Barrier (Threshold)</span>
+                                        <span class="slider-val" id="val-sandbox-ea">4.0 eV</span>
+                                    </div>
+                                    <input type="range" id="slider-sandbox-ea" min="1.0" max="8.0" step="0.2" value="4.0">
+                                </div>
+                            </div>
+
+                            <div class="btn-group" style="margin-top: 1.5rem; flex-wrap: wrap;">
+                                <button class="btn" id="btn-sandbox-reversible" data-active="false">
+                                    <span class="color-dot" style="background: var(--text-muted)"></span>
+                                    Reversible Reaction: OFF
+                                </button>
+                                <button class="btn" id="btn-sandbox-catalyst" data-active="false">
+                                    <span class="color-dot" style="background: var(--text-muted)"></span>
+                                    Catalyst Field: OFF
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: RATE LAW DETECTIVE GAME -->
+                <div id="tab-game" class="tab-content">
+                    <div class="card">
+                        <div class="card-title">
+                            <div class="card-title-icon">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-purple)" stroke-width="2">
+                                    <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                                    <line x1="8" y1="21" x2="16" y2="21"></line>
+                                    <line x1="12" y1="17" x2="12" y2="21"></line>
+                                </svg>
+                                Rate Law Detective Laboratory
+                            </div>
+                            <span class="card-badge" style="background: rgba(139, 92, 246, 0.1); color: var(--accent-purple);">Decipher Kinetics</span>
+                        </div>
+
+                        <!-- Level Indicator Banner -->
+                        <div class="level-banner">
+                            <div>
+                                <span style="font-weight: 700; font-size: 1.1rem; color: #fff;">CASE #<span id="game-case-id">104</span>: Unknown Synthesis</span>
+                                <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.1rem;">Run reaction trials with custom concentrations to find the reaction orders and rate constant.</p>
+                            </div>
+                            <div class="level-stats">
+                                Case Level: <strong id="game-level-indicator" style="color: var(--accent-purple);">1</strong>
+                            </div>
+                        </div>
+
+                        <!-- Chemical Equation Graphic -->
+                        <div class="reaction-equation">
+                            <span style="color: var(--accent-a);">X</span> 
+                            <span style="color: var(--text-secondary); font-size: 1.1rem;">(aq)</span> 
+                            <span style="color: var(--text-muted);">+</span> 
+                            <span style="color: var(--accent-b);">Y</span> 
+                            <span style="color: var(--text-secondary); font-size: 1.1rem;">(aq)</span> 
+                            <span style="color: var(--text-muted);">&rarr;</span> 
+                            <span style="color: var(--accent-c);">Z</span>
+                            <span style="color: var(--text-secondary); font-size: 1.1rem;">(g)</span>
+                        </div>
+
+                        <!-- Game Dashboard Layout -->
+                        <div class="game-layout">
+                            
+                            <!-- Left: Experimentation Station -->
+                            <div style="display: flex; flex-direction: column; gap: 1rem;">
+                                <div style="font-size: 0.9rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); letter-spacing: 0.5px;">1. Perform Lab Trials</div>
+                                
+                                <div class="control-grid" style="grid-template-columns: 1fr 1fr; background: rgba(0,0,0,0.15); padding: 1rem; border-radius: 10px; border: 1px solid var(--border-light);">
+                                    <div class="slider-group">
+                                        <div class="slider-label">
+                                            <span>Initial [X]</span>
+                                            <span class="slider-val" id="val-game-x" style="color: var(--accent-a);">1.00 M</span>
+                                        </div>
+                                        <input type="range" id="slider-game-x" min="0.10" max="2.00" step="0.05" value="1.00">
+                                    </div>
+                                    <div class="slider-group">
+                                        <div class="slider-label">
+                                            <span>Initial [Y]</span>
+                                            <span class="slider-val" id="val-game-y" style="color: var(--accent-b);">1.00 M</span>
+                                        </div>
+                                        <input type="range" id="slider-game-y" min="0.10" max="2.00" step="0.05" value="1.00">
+                                    </div>
+                                </div>
+
+                                <div class="btn-group">
+                                    <button class="btn btn-primary" style="flex: 1;" id="btn-game-trial">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                                        </svg>
+                                        Run Reaction Run
+                                    </button>
+                                    <button class="btn" id="btn-game-reset-table">Reset Table</button>
+                                </div>
+
+                                <!-- Experimental Log Table -->
+                                <div class="trials-table-wrapper">
+                                    <table class="trials-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Run #</th>
+                                                <th>[X] (mol/L)</th>
+                                                <th>[Y] (mol/L)</th>
+                                                <th>Init Rate (M/s)</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="game-table-body">
+                                            <!-- Dynamically injected rows -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- Right: Solve Board -->
+                            <div class="solve-panel">
+                                <div style="font-size: 0.9rem; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 0.75rem; letter-spacing: 0.5px;">2. Deduce Rate Law</div>
+                                <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 1.25rem;">Rate = <i>k</i> [X]<sup><i>m</i></sup> [Y]<sup><i>n</i></sup></div>
+                                
+                                <form class="solve-form" id="solve-form" onsubmit="return false;">
+                                    <div class="form-row">
+                                        <div class="input-group">
+                                            <label for="select-order-x">Order of X (<i>m</i>)</label>
+                                            <select id="select-order-x" class="select-input">
+                                                <option value="" disabled selected>Select</option>
+                                                <option value="0">0 (Zero-order)</option>
+                                                <option value="1">1 (First-order)</option>
+                                                <option value="2">2 (Second-order)</option>
+                                            </select>
+                                        </div>
+                                        <div class="input-group">
+                                            <label for="select-order-y">Order of Y (<i>n</i>)</label>
+                                            <select id="select-order-y" class="select-input">
+                                                <option value="" disabled selected>Select</option>
+                                                <option value="0">0 (Zero-order)</option>
+                                                <option value="1">1 (First-order)</option>
+                                                <option value="2">2 (Second-order)</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="input-group">
+                                        <label for="input-k">Rate Constant <i>k</i></label>
+                                        <input type="text" id="input-k" class="text-input" placeholder="e.g., 0.125" autocomplete="off">
+                                    </div>
+                                    
+                                    <div class="input-group">
+                                        <label for="select-k-units">Units of <i>k</i></label>
+                                        <select id="select-k-units" class="select-input">
+                                            <option value="" disabled selected>Select units</option>
+                                            <option value="s-1">s⁻¹</option>
+                                            <option value="L_mol-1_s-1">L &middot; mol⁻¹ &middot; s⁻¹</option>
+                                            <option value="L2_mol-2_s-1">L² &middot; mol⁻² &middot; s⁻¹</option>
+                                            <option value="mol_L-1_s-1">mol &middot; L⁻¹ &middot; s⁻¹</option>
+                                        </select>
+                                    </div>
+
+                                    <button class="btn btn-success" style="width: 100%; font-weight: 700; margin-top: 0.5rem;" id="btn-game-submit">
+                                        Submit Solution & Log Case
+                                    </button>
+
+                                    <!-- Feedback banners -->
+                                    <div class="game-feedback" id="game-feedback-banner"></div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: ACTIVATION ENERGY PEAK -->
+                <div id="tab-arrhenius" class="tab-content">
+                    <div class="card">
+                        <div class="card-title">
+                            <div class="card-title-icon">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-energy)" stroke-width="2">
+                                    <path d="M3 3v18h18M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"></path>
+                                </svg>
+                                Energy Barrier and Maxwell-Boltzmann Visualizer
+                            </div>
+                            <span class="card-badge" style="background: rgba(255, 215, 0, 0.1); color: var(--accent-energy);">Arrhenius Relation</span>
+                        </div>
+
+                        <!-- Graphical curves -->
+                        <div class="activation-curves">
+                            
+                            <!-- Left: Maxwell-Boltzmann Curve -->
+                            <div class="curve-card">
+                                <div class="curve-title">
+                                    <span>Maxwell-Boltzmann Distribution</span>
+                                    <span style="color: var(--accent-energy); font-size: 0.8rem;">Reacting molecules (shaded)</span>
+                                </div>
+                                <canvas id="canvas-maxwell" class="chamber-canvas" style="height: 240px;"></canvas>
+                            </div>
+
+                            <!-- Right: Potential Energy Peak Curve -->
+                            <div class="curve-card">
+                                <div class="curve-title">
+                                    <span>Reaction Potential Energy Profile</span>
+                                    <span style="color: var(--accent-purple); font-size: 0.8rem;">Potential energy transition</span>
+                                </div>
+                                <canvas id="canvas-energy-profile" class="chamber-canvas" style="height: 240px;"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Energy controls and stats readouts -->
+                        <div class="control-panel">
+                            <div class="grid-container" style="grid-template-columns: 1.5fr 1fr; gap: 1.5rem; min-height: auto;">
+                                
+                                <div class="control-grid" style="grid-template-columns: 1fr; gap: 1rem;">
+                                    <div class="slider-group">
+                                        <div class="slider-label">
+                                            <span>Temperature (T)</span>
+                                            <span class="slider-val" id="val-arrhenius-temp" style="color: var(--accent-energy);">298 K</span>
+                                        </div>
+                                        <input type="range" id="slider-arrhenius-temp" min="100" max="600" value="298">
+                                    </div>
+                                    <div class="slider-group">
+                                        <div class="slider-label">
+                                            <span>Activation Energy barrier (Ea)</span>
+                                            <span class="slider-val" id="val-arrhenius-ea" style="color: var(--accent-purple);">50.0 kJ/mol</span>
+                                        </div>
+                                        <input type="range" id="slider-arrhenius-ea" min="15" max="100" value="50">
+                                    </div>
+                                    <div style="display: flex; gap: 1rem; align-items: center; margin-top: 0.5rem;">
+                                        <button class="btn" id="btn-arrhenius-catalyst" data-active="false" style="flex: 1;">
+                                            Add Catalyst
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="stats-panel">
+                                    <div class="stat-box">
+                                        <div class="stat-box-lbl">Collision frequency factor (A)</div>
+                                        <div class="stat-box-val" style="color: #fff;">1.00 &times; 10¹¹</div>
+                                    </div>
+                                    <div class="stat-box">
+                                        <div class="stat-box-lbl">Fraction exceeding Ea (f)</div>
+                                        <div class="stat-box-val" id="lbl-arrhenius-fraction" style="color: var(--accent-energy);">0.0016%</div>
+                                    </div>
+                                    <div class="stat-box">
+                                        <div class="stat-box-lbl">Relative Rate Constant (k)</div>
+                                        <div class="stat-box-val" id="lbl-arrhenius-rate-k" style="color: var(--accent-a);">1.60 &times; 10⁵</div>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- Sidebar Panel: Learn & Info -->
+            <aside class="sidebar-column">
+                <div class="card learn-box" style="height: 100%;">
+                    <div class="card-title">
+                        <div class="card-title-icon">
+                            <!-- Book icon -->
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent-purple)" stroke-width="2">
+                                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                            </svg>
+                            Kinetics Notebook
+                        </div>
+                    </div>
+
+                    <!-- Dynamic sidebar helper context based on current tab active -->
+                    <div id="notebook-content">
+                        <!-- Content will be swapped depending on tab -->
+                    </div>
+                </div>
+            </aside>
+
+        </main>
+    </div>
+
+    <!-- MODAL OVERLAYS -->
+    <!-- 1. Help Modal -->
+    <div class="modal-overlay" id="help-modal-overlay">
+        <div class="modal">
+            <h2 class="modal-title">Welcome to Kinetix Labs</h2>
+            <div class="modal-text">
+                <p style="margin-bottom: 0.8rem;">Explore the fast-paced world of chemical reactions through three specialized lab modules:</p>
+                <ul style="text-align: left; margin-left: 1.5rem; margin-bottom: 1rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                    <li><strong>Reactant Sandbox:</strong> Spawn molecule circles, heat them up, adjust collision barriers, and watch them react in real-time. Turn on reversible equations to see dynamic chemical equilibrium.</li>
+                    <li><strong>Rate Law Detective:</strong> Analyze reactant logs like a laboratory detective. Modify concentrations, record initial speeds, determine orders of reaction, and solve the rate coefficient.</li>
+                    <li><strong>Activation Energy Peak:</strong> Slide temperature sliders and catalysts to inspect energy distribution and curve coordinates visually.</li>
+                </ul>
+                <p>Equip your headphones to hear synthesizer sound effects representing molecular collisions!</p>
+            </div>
+            <button class="btn btn-primary" id="btn-help-close" style="width: 100%;">Enter Lab Station</button>
+        </div>
+    </div>
+
+    <!-- 2. Level Up Modal -->
+    <div class="modal-overlay" id="level-modal-overlay">
+        <div class="modal">
+            <h2 class="modal-title" style="color: var(--accent-c); font-size: 2.25rem;">Case Cracked!</h2>
+            <div class="modal-text" id="level-modal-message">
+                Excellent deduction! You successfully solved the kinetics rate equation for Case Level 1.
+            </div>
+            <div style="font-size: 1.5rem; font-family: var(--font-mono); font-weight: 700; margin-bottom: 1.5rem;">
+                +<span id="level-modal-points">100</span> PTS
+            </div>
+            <button class="btn btn-success" id="btn-level-close" style="width: 100%; font-size: 1.1rem; padding: 0.75rem;">Proceed to Next Case</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * KINETIX LABS - Chemical Kinetics Engine
+         * Contains: Tab Manager, Audio Synth Engine, Canvas Physics Sandbox,
+         * Sandbox rolling graphs, Rate Law Detective Game, and Arrhenius visualizer.
+         */
+
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            // ==========================================
+            // 1. STATE & GLOBAL CONFIGURATION
+            // ==========================================
+            const state = {
+                score: 0,
+                level: 1,
+                audioEnabled: false,
+                activeTab: 'tab-sandbox',
+                soundAllowed: false,
+                sandbox: {
+                    temp: 300,
+                    concA: 40,
+                    concB: 40,
+                    ea: 4.0,
+                    reversible: false,
+                    catalyst: false,
+                    particles: [],
+                    aCount: 0,
+                    bCount: 0,
+                    cCount: 0,
+                    graphData: { A: [], B: [], C: [] },
+                    maxGraphPoints: 150,
+                    frameId: null
+                },
+                game: {
+                    caseId: 101,
+                    secretOrderX: 1,
+                    secretOrderY: 1,
+                    secretK: 0.15,
+                    level: 1,
+                    trials: [],
+                    currentX: 1.0,
+                    currentY: 1.0
+                },
+                arrhenius: {
+                    temp: 298,
+                    ea: 50.0,
+                    catalyst: false
+                }
+            };
+
+            // Constant parameters
+            const GAS_CONSTANT = 8.314; // J/(mol*K)
+            const FREQUENCY_FACTOR = 1e11; // collision frequency factor A
+
+            // Notebook helper text mapping
+            const notebookData = {
+                'tab-sandbox': `
+                    <div class="info-block">
+                        <div class="info-header">
+                            <span class="color-dot a"></span><span class="color-dot b"></span> Collision Theory
+                        </div>
+                        <div class="info-content">
+                            Reactants must collide with <strong>sufficient kinetic energy</strong> (Activation Energy) and <strong>correct orientation</strong> to react.
+                            <div class="equation-block">A + B &rarr; C</div>
+                        </div>
+                    </div>
+                    <div class="info-block">
+                        <div class="info-header">
+                            <span class="color-dot c"></span> Temperature influence
+                        </div>
+                        <div class="info-content">
+                            Increasing temperature raises the average velocity of particles. This results in:
+                            <ul style="margin-left: 1.25rem; margin-top:0.25rem; display:flex; flex-direction:column; gap:0.2rem;">
+                                <li>More frequent collisions per second.</li>
+                                <li>Collisions carrying higher energy, exceeding the Activation Barrier.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="info-block">
+                        <div class="info-header" style="color: var(--accent-purple);">
+                            <span class="color-dot" style="background:var(--accent-purple);"></span> Catalysis Field
+                        </div>
+                        <div class="info-content">
+                            Adding a catalyst provides an alternative pathway with a <strong>lower Activation Energy</strong>. In the Sandbox, molecules colliding inside the purple catalyst zone require 50% less energy to react.
+                        </div>
+                    </div>
+                    <div class="info-block">
+                        <div class="info-header" style="color: var(--accent-c);">
+                            Dynamic Equilibrium
+                        </div>
+                        <div class="info-content">
+                            If Reversible Reaction is enabled, Product C decomposes randomly back into A + B. Over time, the rate of synthesis and decomposition balance, establishing a <strong>dynamic equilibrium</strong> where reactant counts remain constant despite continuous reactions.
+                        </div>
+                    </div>
+                `,
+                'tab-game': `
+                    <div class="info-block">
+                        <div class="info-header">
+                            Reaction Rates
+                        </div>
+                        <div class="info-content">
+                            The rate of reaction is defined by how fast reactants are consumed.
+                            <div class="equation-block">Rate = -d[Reactant]/dt</div>
+                        </div>
+                    </div>
+                    <div class="info-block">
+                        <div class="info-header" style="color: var(--accent-purple);">
+                            Deducing Rate Laws
+                        </div>
+                        <div class="info-content">
+                            Compare trials to find reaction orders:
+                            <ul style="margin-left: 1.25rem; margin-top:0.25rem; display:flex; flex-direction:column; gap:0.4rem;">
+                                <li><strong>0-Order:</strong> Doubling concentration has <em>no effect</em> on rate.</li>
+                                <li><strong>1st-Order:</strong> Doubling concentration <em>doubles</em> the rate.</li>
+                                <li><strong>2nd-Order:</strong> Doubling concentration <em>quadruples</em> the rate.</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="info-block">
+                        <div class="info-header">
+                            Solving for k
+                        </div>
+                        <div class="info-content">
+                            Use any single trial:
+                            <div class="equation-block">k = Rate / ([X]<sup>m</sup> &middot; [Y]<sup>n</sup>)</div>
+                            Ensure units correspond to overall reaction order (m+n).
+                        </div>
+                    </div>
+                `,
+                'tab-arrhenius': `
+                    <div class="info-block">
+                        <div class="info-header">
+                            Arrhenius Equation
+                        </div>
+                        <div class="info-content">
+                            The rate constant <i>k</i> depends exponentially on temperature and activation energy:
+                            <div class="equation-block">k = A &middot; e<sup>-Ea / RT</sup></div>
+                        </div>
+                    </div>
+                    <div class="info-block">
+                        <div class="info-header" style="color: var(--accent-energy);">
+                            Maxwell-Boltzmann
+                        </div>
+                        <div class="info-content">
+                            The distribution curve shifts right and flattens at higher temperatures. The shaded area represents the fraction of molecules with thermal energy equal to or greater than $E_a$:
+                            <div class="equation-block">f = e<sup>-Ea / RT</sup></div>
+                        </div>
+                    </div>
+                    <div class="info-block">
+                        <div class="info-header" style="color: var(--accent-purple);">
+                            Catalyst Effect
+                        </div>
+                        <div class="info-content">
+                            Adding a catalyst lowers $E_a$, moving the vertical boundary line to the left. This dramatically increases the shaded area fraction of molecules capable of reacting, exponentially accelerating the rate.
+                        </div>
+                    </div>
+                `
+            };
+
+            // ==========================================
+            // 2. AUDIO SYNTH ENGINE (WEB AUDIO API)
+            // ==========================================
+            let audioCtx = null;
+
+            function initAudio() {
+                if (audioCtx) return;
+                try {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    state.soundAllowed = true;
+                } catch(e) {
+                    console.warn("Web Audio API not supported in this browser.");
+                }
+            }
+
+            function playSound(type) {
+                if (!state.audioEnabled || !audioCtx) return;
+                
+                // Resume context if suspended (browser security autoplay policies)
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+
+                const now = audioCtx.currentTime;
+                
+                if (type === 'click') {
+                    // Short sine wave click
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    
+                    osc.frequency.setValueAtTime(800, now);
+                    gain.gain.setValueAtTime(0.05, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+                    
+                    osc.start(now);
+                    osc.stop(now + 0.05);
+                }
+                else if (type === 'collision') {
+                    // Soft thump/tick noise
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.exponentialRampToValueAtTime(30, now + 0.04);
+                    gain.gain.setValueAtTime(0.02, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+                    
+                    osc.start(now);
+                    osc.stop(now + 0.04);
+                }
+                else if (type === 'reaction') {
+                    // Clean synth chime
+                    const osc1 = audioCtx.createOscillator();
+                    const osc2 = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    
+                    osc1.connect(gain);
+                    osc2.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    
+                    osc1.frequency.setValueAtTime(523.25, now); // C5
+                    osc2.frequency.setValueAtTime(659.25, now); // E5
+                    
+                    gain.gain.setValueAtTime(0, now);
+                    gain.gain.linearRampToValueAtTime(0.08, now + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+                    
+                    osc1.start(now);
+                    osc2.start(now);
+                    osc1.stop(now + 0.4);
+                    osc2.stop(now + 0.4);
+                }
+                else if (type === 'success') {
+                    // Arpeggio chime
+                    const freqs = [261.63, 329.63, 392.00, 523.25]; // C major triad
+                    freqs.forEach((freq, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        
+                        const time = now + idx * 0.08;
+                        osc.frequency.setValueAtTime(freq, time);
+                        gain.gain.setValueAtTime(0, time);
+                        gain.gain.linearRampToValueAtTime(0.06, time + 0.02);
+                        gain.gain.exponentialRampToValueAtTime(0.001, time + 0.25);
+                        
+                        osc.start(time);
+                        osc.stop(time + 0.3);
+                    });
+                }
+                else if (type === 'fail') {
+                    // Lower warning sound
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    
+                    osc.frequency.setValueAtTime(120, now);
+                    osc.frequency.linearRampToValueAtTime(80, now + 0.3);
+                    
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                    
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                }
+            }
+
+            // ==========================================
+            // 3. TAB MANAGEMENT
+            // ==========================================
+            const tabButtons = document.querySelectorAll('.tab-btn');
+            const tabContents = document.querySelectorAll('.tab-content');
+            const notebookContainer = document.getElementById('notebook-content');
+
+            function switchTab(targetTabId) {
+                state.activeTab = targetTabId;
+                
+                tabButtons.forEach(btn => {
+                    if (btn.getAttribute('data-tab') === targetTabId) {
+                        btn.classList.add('active');
+                    } else {
+                        btn.classList.remove('active');
+                    }
+                });
+
+                tabContents.forEach(content => {
+                    if (content.id === targetTabId) {
+                        content.classList.add('active');
+                    } else {
+                        content.classList.remove('active');
+                    }
+                });
+
+                // Swap notebook notes
+                notebookContainer.innerHTML = notebookData[targetTabId] || '';
+
+                // Handle starting/stopping animations based on active tab
+                if (targetTabId === 'tab-sandbox') {
+                    startSandboxLoop();
+                } else {
+                    stopSandboxLoop();
+                }
+
+                if (targetTabId === 'tab-arrhenius') {
+                    drawArrheniusCurves();
+                }
+            }
+
+            tabButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    initAudio();
+                    playSound('click');
+                    switchTab(btn.getAttribute('data-tab'));
+                });
+            });
+
+            // Load initial notes
+            notebookContainer.innerHTML = notebookData['tab-sandbox'];
+
+            // ==========================================
+            // 4. PARTICLE PHYSICS CHAMBER (SANDBOX)
+            // ==========================================
+            const sandboxCanvas = document.getElementById('sandbox-canvas');
+            const sandboxCtx = sandboxCanvas.getContext('2d');
+            const chamberContainer = document.getElementById('chamber-container');
+
+            // Resize canvas to match layout container size
+            function resizeSandboxCanvas() {
+                const rect = chamberContainer.getBoundingClientRect();
+                sandboxCanvas.width = rect.width;
+                sandboxCanvas.height = rect.height || 380;
+            }
+            window.addEventListener('resize', () => {
+                if (state.activeTab === 'tab-sandbox') {
+                    resizeSandboxCanvas();
+                }
+                if (state.activeTab === 'tab-arrhenius') {
+                    drawArrheniusCurves();
+                }
+            });
+            resizeSandboxCanvas();
+
+            class Particle {
+                constructor(x, y, type, speedFactor) {
+                    this.x = x;
+                    this.y = y;
+                    this.type = type; // 'A', 'B', 'C'
+                    this.radius = type === 'C' ? 9 : 6;
+                    this.mass = type === 'C' ? 2 : 1;
+                    
+                    // Random direction, speed scaled to temperature
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = (0.5 + Math.random()) * speedFactor;
+                    this.vx = Math.cos(angle) * speed;
+                    this.vy = Math.sin(angle) * speed;
+                    this.collidedThisFrame = false;
+                }
+
+                update(width, height) {
+                    this.x += this.vx;
+                    this.y += this.vy;
+
+                    // Boundary collision resolution
+                    if (this.x - this.radius < 0) {
+                        this.x = this.radius;
+                        this.vx *= -1;
+                    } else if (this.x + this.radius > width) {
+                        this.x = width - this.radius;
+                        this.vx *= -1;
+                    }
+
+                    if (this.y - this.radius < 0) {
+                        this.y = this.radius;
+                        this.vy *= -1;
+                    } else if (this.y + this.radius > height) {
+                        this.y = height - this.radius;
+                        this.vy *= -1;
+                    }
+                }
+
+                draw(ctx) {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                    
+                    let color = '';
+                    let shadowColor = '';
+                    
+                    if (this.type === 'A') {
+                        color = '#00f0ff';
+                        shadowColor = 'rgba(0, 240, 255, 0.6)';
+                    } else if (this.type === 'B') {
+                        color = '#ff007f';
+                        shadowColor = 'rgba(255, 0, 127, 0.6)';
+                    } else if (this.type === 'C') {
+                        color = '#39ff14';
+                        shadowColor = 'rgba(57, 255, 20, 0.6)';
+                    }
+
+                    ctx.shadowBlur = 10;
+                    ctx.shadowColor = shadowColor;
+                    ctx.fillStyle = color;
+                    ctx.fill();
+                    
+                    // Core highlight
+                    ctx.beginPath();
+                    ctx.arc(this.x - this.radius*0.25, this.y - this.radius*0.25, this.radius*0.3, 0, Math.PI*2);
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+                    ctx.fill();
+
+                    ctx.restore();
+                }
+            }
+
+            function initSandboxParticles() {
+                state.sandbox.particles = [];
+                const width = sandboxCanvas.width;
+                const height = sandboxCanvas.height;
+                
+                // Velocity scales with square root of absolute Temperature (k = sqrt(T))
+                const speedFactor = Math.sqrt(state.sandbox.temp) * 0.15;
+
+                // Spawn Reactant A
+                for (let i = 0; i < state.sandbox.concA; i++) {
+                    const x = Math.random() * (width - 30) + 15;
+                    const y = Math.random() * (height - 30) + 15;
+                    state.sandbox.particles.push(new Particle(x, y, 'A', speedFactor));
+                }
+
+                // Spawn Reactant B
+                for (let i = 0; i < state.sandbox.concB; i++) {
+                    const x = Math.random() * (width - 30) + 15;
+                    const y = Math.random() * (height - 30) + 15;
+                    state.sandbox.particles.push(new Particle(x, y, 'B', speedFactor));
+                }
+
+                state.sandbox.graphData = { A: [], B: [], C: [] };
+            }
+
+            function updateSandbox() {
+                const width = sandboxCanvas.width;
+                const height = sandboxCanvas.height;
+                const speedFactor = Math.sqrt(state.sandbox.temp) * 0.15;
+                const particles = state.sandbox.particles;
+
+                // 1. Position updates
+                particles.forEach(p => p.update(width, height));
+
+                // Reset collision flags
+                particles.forEach(p => p.collidedThisFrame = false);
+
+                // 2. Localized Catalyst Zone: circular area in center
+                const catRadius = 75;
+                const catCenterX = width / 2;
+                const catCenterY = height / 2;
+
+                // 3. Re-scale particles velocity to match Temperature slider changes dynamically
+                particles.forEach(p => {
+                    const curSpeed = Math.sqrt(p.vx*p.vx + p.vy*p.vy);
+                    if (curSpeed > 0) {
+                        // Keep the direction but adjust scale to Temp
+                        const targetSpeed = (curSpeed / curSpeed) * (0.5 + Math.random()) * speedFactor;
+                        // Slowly drift current speed towards target speed
+                        p.vx = (p.vx / curSpeed) * ((curSpeed * 0.95) + (targetSpeed * 0.05));
+                        p.vy = (p.vy / curSpeed) * ((curSpeed * 0.95) + (targetSpeed * 0.05));
+                    }
+                });
+
+                // 4. Resolve particle collisions and reactions
+                for (let i = 0; i < particles.length; i++) {
+                    for (let j = i + 1; j < particles.length; j++) {
+                        const p1 = particles[i];
+                        const p2 = particles[j];
+
+                        const dx = p2.x - p1.x;
+                        const dy = p2.y - p1.y;
+                        const dist = Math.sqrt(dx*dx + dy*dy);
+                        const minDist = p1.radius + p2.radius;
+
+                        if (dist < minDist) {
+                            // Overlap correction
+                            const overlap = minDist - dist;
+                            const nx = dx / dist;
+                            const ny = dy / dist;
+                            
+                            p1.x -= nx * overlap * 0.5;
+                            p1.y -= ny * overlap * 0.5;
+                            p2.x += nx * overlap * 0.5;
+                            p2.y += ny * overlap * 0.5;
+
+                            // Calculate relative velocity
+                            const rvx = p2.vx - p1.vx;
+                            const rvy = p2.vy - p1.vy;
+                            const relVelMag = Math.sqrt(rvx*rvx + rvy*rvy);
+
+                            // Reaction checks: A + B -> C
+                            let reacted = false;
+                            const isABPair = (p1.type === 'A' && p2.type === 'B') || (p1.type === 'B' && p2.type === 'A');
+
+                            if (isABPair) {
+                                // Check if collision occurs inside Catalyst Field
+                                let inCatalystZone = false;
+                                if (state.sandbox.catalyst) {
+                                    const distToCenter1 = Math.sqrt((p1.x - catCenterX)**2 + (p1.y - catCenterY)**2);
+                                    const distToCenter2 = Math.sqrt((p2.x - catCenterX)**2 + (p2.y - catCenterY)**2);
+                                    if (distToCenter1 < catRadius || distToCenter2 < catRadius) {
+                                        inCatalystZone = true;
+                                    }
+                                }
+
+                                // Determine activation barrier
+                                // Activation energy is lowered in catalyst zone
+                                const effectiveEa = inCatalystZone ? (state.sandbox.ea * 0.5) : state.sandbox.ea;
+
+                                // Collision velocity serves as kinetic energy proxy
+                                // If relative velocity exceeds threshold, reaction occurs
+                                if (relVelMag > effectiveEa) {
+                                    // Reaction triggers: Merge them
+                                    reacted = true;
+                                    playSound('reaction');
+                                    
+                                    // Re-brand p1 as Product C
+                                    p1.type = 'C';
+                                    p1.radius = 9;
+                                    p1.mass = 2;
+                                    // Set new velocities reflecting conservation of momentum
+                                    p1.vx = (p1.vx * p1.mass + p2.vx * p2.mass) / (p1.mass + p2.mass);
+                                    p1.vy = (p1.vy * p1.mass + p2.vy * p2.mass) / (p1.mass + p2.mass);
+
+                                    // Delete p2 from the simulation
+                                    particles.splice(j, 1);
+                                    j--; // Decrement nested loop index
+
+                                    // Trigger reacting glow highlight on the chamber UI container
+                                    chamberContainer.classList.add('reacting-flash');
+                                    setTimeout(() => chamberContainer.classList.remove('reacting-flash'), 500);
+                                }
+                            }
+
+                            // Perform standard elastic collision if no reaction occurred
+                            if (!reacted) {
+                                // Elastic resolution (physics math)
+                                const kx = p1.vx - p2.vx;
+                                const ky = p1.vy - p2.vy;
+                                const p = 2 * (nx * kx + ny * ky) / (p1.mass + p2.mass);
+
+                                p1.vx -= p * p2.mass * nx;
+                                p1.vy -= p * p2.mass * ny;
+                                p2.vx += p * p1.mass * nx;
+                                p2.vy += p * p1.mass * ny;
+
+                                // Play sound tick (capped rate to prevent speaker overload)
+                                if (Math.random() < 0.1) {
+                                    playSound('collision');
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 5. Decomposition checks (Reversible reaction): C -> A + B
+                if (state.sandbox.reversible) {
+                    for (let i = 0; i < particles.length; i++) {
+                        const p = particles[i];
+                        if (p.type === 'C') {
+                            // Random decay probability per frame
+                            // Shifts with Temperature (Arrhenius-style decay)
+                            const decayProbability = 0.002 * Math.exp(-3.5 / (state.sandbox.temp * 0.01));
+                            
+                            if (Math.random() < decayProbability) {
+                                playSound('collision');
+                                // Transform C back into A
+                                p.type = 'A';
+                                p.radius = 6;
+                                p.mass = 1;
+                                
+                                // Push a new particle B near the decay coordinate
+                                const offsetAngle = Math.random() * Math.PI * 2;
+                                const newX = p.x + Math.cos(offsetAngle) * 15;
+                                const newY = p.y + Math.sin(offsetAngle) * 15;
+                                
+                                const particleB = new Particle(newX, newY, 'B', speedFactor);
+                                // Conservation of velocity direction, pushed apart
+                                p.vx = -Math.cos(offsetAngle) * speedFactor;
+                                p.vy = -Math.sin(offsetAngle) * speedFactor;
+                                particleB.vx = Math.cos(offsetAngle) * speedFactor;
+                                particleB.vy = Math.sin(offsetAngle) * speedFactor;
+
+                                particles.push(particleB);
+                            }
+                        }
+                    }
+                }
+
+                // 6. Draw sandbox frame
+                sandboxCtx.clearRect(0, 0, width, height);
+
+                // Draw Catalyst zone if active
+                if (state.sandbox.catalyst) {
+                    sandboxCtx.save();
+                    sandboxCtx.beginPath();
+                    sandboxCtx.arc(catCenterX, catCenterY, catRadius, 0, Math.PI * 2);
+                    
+                    // Radial mesh gradient
+                    const radGrad = sandboxCtx.createRadialGradient(catCenterX, catCenterY, catRadius*0.2, catCenterX, catCenterY, catRadius);
+                    radGrad.addColorStop(0, 'rgba(139, 92, 246, 0.03)');
+                    radGrad.addColorStop(0.7, 'rgba(139, 92, 246, 0.15)');
+                    radGrad.addColorStop(1, 'rgba(139, 92, 246, 0.3)');
+
+                    sandboxCtx.fillStyle = radGrad;
+                    sandboxCtx.strokeStyle = 'rgba(139, 92, 246, 0.5)';
+                    sandboxCtx.lineWidth = 2;
+                    sandboxCtx.setLineDash([5, 5]);
+                    sandboxCtx.shadowBlur = 15;
+                    sandboxCtx.shadowColor = 'rgba(139, 92, 246, 0.4)';
+                    
+                    sandboxCtx.fill();
+                    sandboxCtx.stroke();
+                    
+                    // Shading label
+                    sandboxCtx.fillStyle = 'rgba(139, 92, 246, 0.7)';
+                    sandboxCtx.font = 'bold 0.75rem Outfit';
+                    sandboxCtx.textAlign = 'center';
+                    sandboxCtx.fillText('CATALYST ZONE', catCenterX, catCenterY + 4);
+                    
+                    sandboxCtx.restore();
+                }
+
+                particles.forEach(p => p.draw(sandboxCtx));
+
+                // 7. Update count metrics
+                state.sandbox.aCount = particles.filter(p => p.type === 'A').length;
+                state.sandbox.bCount = particles.filter(p => p.type === 'B').length;
+                state.sandbox.cCount = particles.filter(p => p.type === 'C').length;
+
+                document.getElementById('lbl-a-count').textContent = state.sandbox.aCount;
+                document.getElementById('lbl-b-count').textContent = state.sandbox.bCount;
+                document.getElementById('lbl-c-count').textContent = state.sandbox.cCount;
+
+                // 8. Log counts to graph queue
+                state.sandbox.graphData.A.push(state.sandbox.aCount);
+                state.sandbox.graphData.B.push(state.sandbox.bCount);
+                state.sandbox.graphData.C.push(state.sandbox.cCount);
+
+                // Cap arrays
+                if (state.sandbox.graphData.A.length > state.sandbox.maxGraphPoints) {
+                    state.sandbox.graphData.A.shift();
+                    state.sandbox.graphData.B.shift();
+                    state.sandbox.graphData.C.shift();
+                }
+
+                drawSandboxGraph();
+
+                // 9. Loop next frame
+                state.sandbox.frameId = requestAnimationFrame(updateSandbox);
+            }
+
+            function startSandboxLoop() {
+                if (!state.sandbox.frameId) {
+                    resizeSandboxCanvas();
+                    initSandboxParticles();
+                    state.sandbox.frameId = requestAnimationFrame(updateSandbox);
+                }
+            }
+
+            function stopSandboxLoop() {
+                if (state.sandbox.frameId) {
+                    cancelAnimationFrame(state.sandbox.frameId);
+                    state.sandbox.frameId = null;
+                }
+            }
+
+            // ==========================================
+            // 5. SANDBOX ROLLING GRAPH (CUSTOM CANVAS GRAPH)
+            // ==========================================
+            const graphCanvas = document.getElementById('sandbox-graph');
+            const graphCtx = graphCanvas.getContext('2d');
+
+            function drawSandboxGraph() {
+                const width = graphCanvas.width = graphCanvas.parentElement.clientWidth;
+                const height = graphCanvas.height = 220;
+
+                graphCtx.clearRect(0, 0, width, height);
+
+                const data = state.sandbox.graphData;
+                const totalPoints = data.A.length;
+                if (totalPoints < 2) return;
+
+                // Y scaling factor (max capacity particles is sum initially: concA + concB)
+                const maxVal = state.sandbox.concA + state.sandbox.concB;
+
+                // Draw background grid lines
+                graphCtx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+                graphCtx.lineWidth = 1;
+                for (let i = 1; i < 4; i++) {
+                    const y = (height / 4) * i;
+                    graphCtx.beginPath();
+                    graphCtx.moveTo(0, y);
+                    graphCtx.lineTo(width, y);
+                    graphCtx.stroke();
+                }
+
+                function drawLine(arr, color) {
+                    graphCtx.save();
+                    graphCtx.strokeStyle = color;
+                    graphCtx.lineWidth = 3;
+                    graphCtx.shadowBlur = 8;
+                    graphCtx.shadowColor = color;
+                    
+                    graphCtx.beginPath();
+                    for (let i = 0; i < arr.length; i++) {
+                        const x = (width / (state.sandbox.maxGraphPoints - 1)) * i;
+                        const y = height - (arr[i] / maxVal) * (height - 30) - 15;
+                        if (i === 0) {
+                            graphCtx.moveTo(x, y);
+                        } else {
+                            graphCtx.lineTo(x, y);
+                        }
+                    }
+                    graphCtx.stroke();
+                    graphCtx.restore();
+                }
+
+                // Draw three series lines
+                drawLine(data.A, '#00f0ff');
+                drawLine(data.B, '#ff007f');
+                drawLine(data.C, '#39ff14');
+            }
+
+            // Bind Sandbox UI Element Listeners
+            const tempSlider = document.getElementById('slider-sandbox-temp');
+            const tempVal = document.getElementById('val-sandbox-temp');
+            tempSlider.addEventListener('input', (e) => {
+                state.sandbox.temp = parseInt(e.target.value);
+                tempVal.textContent = state.sandbox.temp + " K";
+            });
+
+            const concASlider = document.getElementById('slider-sandbox-conc-a');
+            const concAVal = document.getElementById('val-sandbox-conc-a');
+            concASlider.addEventListener('input', (e) => {
+                state.sandbox.concA = parseInt(e.target.value);
+                concAVal.textContent = state.sandbox.concA;
+            });
+
+            const concBSlider = document.getElementById('slider-sandbox-conc-b');
+            const concBVal = document.getElementById('val-sandbox-conc-b');
+            concBSlider.addEventListener('input', (e) => {
+                state.sandbox.concB = parseInt(e.target.value);
+                concBVal.textContent = state.sandbox.concB;
+            });
+
+            const eaSlider = document.getElementById('slider-sandbox-ea');
+            const eaVal = document.getElementById('val-sandbox-ea');
+            eaSlider.addEventListener('input', (e) => {
+                state.sandbox.ea = parseFloat(e.target.value);
+                eaVal.textContent = state.sandbox.ea.toFixed(1) + " eV";
+            });
+
+            const btnReversible = document.getElementById('btn-sandbox-reversible');
+            btnReversible.addEventListener('click', () => {
+                state.sandbox.reversible = !state.sandbox.reversible;
+                btnReversible.setAttribute('data-active', state.sandbox.reversible);
+                
+                const dot = btnReversible.querySelector('.color-dot');
+                if (state.sandbox.reversible) {
+                    btnReversible.classList.add('btn-success');
+                    dot.style.background = 'var(--accent-c)';
+                    btnReversible.innerHTML = `<span class="color-dot" style="background: var(--accent-c); box-shadow: var(--glow-c);"></span> Reversible Reaction: ON`;
+                } else {
+                    btnReversible.classList.remove('btn-success');
+                    dot.style.background = 'var(--text-muted)';
+                    btnReversible.innerHTML = `<span class="color-dot" style="background: var(--text-muted);"></span> Reversible Reaction: OFF`;
+                }
+            });
+
+            const btnCatalyst = document.getElementById('btn-sandbox-catalyst');
+            btnCatalyst.addEventListener('click', () => {
+                state.sandbox.catalyst = !state.sandbox.catalyst;
+                btnCatalyst.setAttribute('data-active', state.sandbox.catalyst);
+                
+                const dot = btnCatalyst.querySelector('.color-dot');
+                if (state.sandbox.catalyst) {
+                    btnCatalyst.classList.add('btn-primary');
+                    dot.style.background = 'var(--accent-purple)';
+                    btnCatalyst.innerHTML = `<span class="color-dot" style="background: var(--accent-purple); box-shadow: var(--glow-purple);"></span> Catalyst Field: ON`;
+                } else {
+                    btnCatalyst.classList.remove('btn-primary');
+                    dot.style.background = 'var(--text-muted)';
+                    btnCatalyst.innerHTML = `<span class="color-dot" style="background: var(--text-muted);"></span> Catalyst Field: OFF`;
+                }
+            });
+
+            const btnResetSandbox = document.getElementById('btn-sandbox-reset');
+            btnResetSandbox.addEventListener('click', () => {
+                playSound('click');
+                initSandboxParticles();
+            });
+
+
+            // ==========================================
+            // 6. RATE LAW DETECTIVE GAME
+            // ==========================================
+            
+            function generateNewCase() {
+                state.game.caseId = 100 + Math.floor(Math.random() * 900);
+                document.getElementById('game-case-id').textContent = state.game.caseId;
+
+                // Choose random orders depending on current game level
+                if (state.game.level === 1) {
+                    // Level 1: Simple 1st or 2nd overall order
+                    const combos = [
+                        {x: 1, y: 0},
+                        {x: 0, y: 1},
+                        {x: 1, y: 1}
+                    ];
+                    const choice = combos[Math.floor(Math.random() * combos.length)];
+                    state.game.secretOrderX = choice.x;
+                    state.game.secretOrderY = choice.y;
+                    state.game.secretK = parseFloat((0.05 + Math.random() * 0.15).toFixed(3));
+                } 
+                else if (state.game.level === 2) {
+                    // Level 2: Higher combinations
+                    const combos = [
+                        {x: 2, y: 0},
+                        {x: 0, y: 2},
+                        {x: 2, y: 1},
+                        {x: 1, y: 2}
+                    ];
+                    const choice = combos[Math.floor(Math.random() * combos.length)];
+                    state.game.secretOrderX = choice.x;
+                    state.game.secretOrderY = choice.y;
+                    state.game.secretK = parseFloat((0.02 + Math.random() * 0.08).toFixed(3));
+                }
+                else {
+                    // Level 3+: Mixed complex scenarios
+                    const combos = [
+                        {x: 2, y: 2},
+                        {x: 1, y: 1},
+                        {x: 2, y: 0}
+                    ];
+                    const choice = combos[Math.floor(Math.random() * combos.length)];
+                    state.game.secretOrderX = choice.x;
+                    state.game.secretOrderY = choice.y;
+                    state.game.secretK = parseFloat((0.01 + Math.random() * 0.04).toFixed(4));
+                }
+
+                // Reset variables
+                state.game.trials = [];
+                document.getElementById('game-table-body').innerHTML = '';
+                
+                // Reset solve form inputs
+                document.getElementById('select-order-x').value = '';
+                document.getElementById('select-order-y').value = '';
+                document.getElementById('input-k').value = '';
+                document.getElementById('select-k-units').value = '';
+                
+                // Clear message banner
+                const banner = document.getElementById('game-feedback-banner');
+                banner.className = 'game-feedback';
+                banner.textContent = '';
+            }
+
+            // Set slider bindings for Detective game
+            const gameXSlider = document.getElementById('slider-game-x');
+            const gameXVal = document.getElementById('val-game-x');
+            gameXSlider.addEventListener('input', (e) => {
+                state.game.currentX = parseFloat(e.target.value);
+                gameXVal.textContent = state.game.currentX.toFixed(2) + " M";
+            });
+
+            const gameYSlider = document.getElementById('slider-game-y');
+            const gameYVal = document.getElementById('val-game-y');
+            gameYSlider.addEventListener('input', (e) => {
+                state.game.currentY = parseFloat(e.target.value);
+                gameYVal.textContent = state.game.currentY.toFixed(2) + " M";
+            });
+
+            // Run Trial trigger
+            const btnRunTrial = document.getElementById('btn-game-trial');
+            btnRunTrial.addEventListener('click', () => {
+                initAudio();
+                
+                // Check trial count
+                const runNum = state.game.trials.length + 1;
+                if (runNum > 8) {
+                    showFeedback("Exceeded trial budget (Max 8 trials). Submit a guess or reset table.", "error");
+                    playSound('fail');
+                    return;
+                }
+
+                // Calculate rate: Rate = k * [X]^m * [Y]^n
+                const concX = state.game.currentX;
+                const concY = state.game.currentY;
+                let rate = state.game.secretK * Math.pow(concX, state.game.secretOrderX) * Math.pow(concY, state.game.secretOrderY);
+                
+                // Add minor experimental error variance (approx 1.5%) to feel like real data!
+                const noise = 1 + (Math.random() - 0.5) * 0.03;
+                rate = rate * noise;
+
+                // Log trial
+                const trialInfo = {
+                    run: runNum,
+                    x: concX,
+                    y: concY,
+                    rate: rate
+                };
+                state.game.trials.push(trialInfo);
+
+                // Add row to Table UI
+                const tbody = document.getElementById('game-table-body');
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>Trial ${runNum}</td>
+                    <td>${concX.toFixed(2)}</td>
+                    <td>${concY.toFixed(2)}</td>
+                    <td>${rate.toExponential(4)}</td>
+                `;
+                tbody.appendChild(row);
+
+                // Auto scroll to bottom of table
+                const wrapper = tbody.parentElement.parentElement;
+                wrapper.scrollTop = wrapper.scrollHeight;
+
+                playSound('click');
+            });
+
+            // Reset Table trigger
+            const btnResetTable = document.getElementById('btn-game-reset-table');
+            btnResetTable.addEventListener('click', () => {
+                playSound('click');
+                state.game.trials = [];
+                document.getElementById('game-table-body').innerHTML = '';
+                
+                const banner = document.getElementById('game-feedback-banner');
+                banner.className = 'game-feedback';
+                banner.textContent = '';
+            });
+
+            // Submit Solution check
+            const btnSubmitSolution = document.getElementById('btn-game-submit');
+            btnSubmitSolution.addEventListener('click', () => {
+                initAudio();
+
+                const ordXSel = document.getElementById('select-order-x').value;
+                const ordYSel = document.getElementById('select-order-y').value;
+                const userK = parseFloat(document.getElementById('input-k').value);
+                const userUnits = document.getElementById('select-k-units').value;
+
+                // Validate values entered
+                if (ordXSel === "" || ordYSel === "" || isNaN(userK) || userUnits === "") {
+                    showFeedback("Solve all input variables: Orders, k Constant, and Units.", "error");
+                    playSound('fail');
+                    return;
+                }
+
+                const userOrderX = parseInt(ordXSel);
+                const userOrderY = parseInt(ordYSel);
+                const secretOrderX = state.game.secretOrderX;
+                const secretOrderY = state.game.secretOrderY;
+                const totalOrder = secretOrderX + secretOrderY;
+
+                // Verify correct units of k based on overall order
+                let expectedUnits = "";
+                if (totalOrder === 0) expectedUnits = "mol_L-1_s-1";
+                else if (totalOrder === 1) expectedUnits = "s-1";
+                else if (totalOrder === 2) expectedUnits = "L_mol-1_s-1";
+                else if (totalOrder === 3) expectedUnits = "L2_mol-2_s-1";
+
+                // Check correct orders
+                const ordersMatch = (userOrderX === secretOrderX) && (userOrderY === secretOrderY);
+                
+                // Check rate constant matches secret value (within 12% tolerance due to noise factor)
+                const kTolerance = state.game.secretK * 0.12;
+                const kMatch = Math.abs(userK - state.game.secretK) <= kTolerance;
+
+                // Check units match
+                const unitsMatch = userUnits === expectedUnits;
+
+                if (ordersMatch && kMatch && unitsMatch) {
+                    // Case solved!
+                    playSound('success');
+                    
+                    // Calculate case points: more trials = slightly fewer points, encouraging precision!
+                    const trialPenalty = Math.max(0, (state.game.trials.length - 3) * 15);
+                    const pointsEarned = Math.max(50, 150 - trialPenalty);
+                    state.score += pointsEarned;
+                    
+                    // Set stats elements
+                    document.getElementById('global-score').textContent = state.score;
+                    
+                    // Open completion modal
+                    const levelMsg = document.getElementById('level-modal-message');
+                    levelMsg.innerHTML = `
+                        Excellent work, Detective!<br>
+                        You successfully solved the kinetics profile for case #<strong>${state.game.caseId}</strong>.<br>
+                        <div style="margin-top: 1rem; text-align: left; background: rgba(0,0,0,0.2); padding: 0.75rem; border-radius: 8px; font-family: var(--font-mono); font-size: 0.85rem;">
+                            &bull; Secret Orders: X = ${secretOrderX}, Y = ${secretOrderY}<br>
+                            &bull; Secret Rate Constant k: ${state.game.secretK.toFixed(4)}<br>
+                            &bull; Correct Rate Law: Rate = k [X]<sup>${secretOrderX}</sup>[Y]<sup>${secretOrderY}</sup>
+                        </div>
+                    `;
+                    document.getElementById('level-modal-points').textContent = pointsEarned;
+                    
+                    document.getElementById('level-modal-overlay').classList.add('active');
+                } 
+                else {
+                    // Deduce failures details
+                    let errorMsg = "Verification Failed: ";
+                    if (!ordersMatch) {
+                        errorMsg += "The reaction orders (m or n) are incorrect. Compare trial rate ratios.";
+                    } else if (!unitsMatch) {
+                        errorMsg += "The units for rate constant k do not match the overall reaction order.";
+                    } else if (!kMatch) {
+                        errorMsg += "The calculated value of k is incorrect. Calculate k = Rate / ([X]ᵐ [Y]ⁿ) from the trial values.";
+                    }
+                    
+                    showFeedback(errorMsg, "error");
+                    playSound('fail');
+                }
+            });
+
+            function showFeedback(msg, type) {
+                const banner = document.getElementById('game-feedback-banner');
+                banner.textContent = msg;
+                banner.className = 'game-feedback show ' + type;
+            }
+
+            // Modal progress closing to trigger next levels
+            document.getElementById('btn-level-close').addEventListener('click', () => {
+                document.getElementById('level-modal-overlay').classList.remove('active');
+                
+                // Advance level index occasionally
+                if (state.game.level === 1 && state.score >= 250) {
+                    state.game.level = 2;
+                } else if (state.game.level === 2 && state.score >= 500) {
+                    state.game.level = 3;
+                }
+
+                document.getElementById('global-level').textContent = state.game.level;
+                document.getElementById('game-level-indicator').textContent = state.game.level;
+                
+                // Generate new level
+                generateNewCase();
+            });
+
+            // Initialize initial game levels case
+            generateNewCase();
+
+
+            // ==========================================
+            // 7. ACTIVATION ENERGY & POTENTIAL CURVES
+            // ==========================================
+            const maxwellCanvas = document.getElementById('canvas-maxwell');
+            const maxwellCtx = maxwellCanvas.getContext('2d');
+            
+            const energyCanvas = document.getElementById('canvas-energy-profile');
+            const energyCtx = energyCanvas.getContext('2d');
+
+            function drawArrheniusCurves() {
+                const w = maxwellCanvas.width = maxwellCanvas.parentElement.clientWidth;
+                const h = maxwellCanvas.height = 240;
+
+                const wProfile = energyCanvas.width = energyCanvas.parentElement.clientWidth;
+                const hProfile = energyCanvas.height = 240;
+
+                const Temp = state.arrhenius.temp;
+                const Ea = state.arrhenius.ea; // value in kJ/mol
+                
+                // ----------------------------------------
+                // A. Draw Maxwell Boltzmann Curve
+                // ----------------------------------------
+                maxwellCtx.clearRect(0, 0, w, h);
+                
+                // Draw axis borders
+                maxwellCtx.strokeStyle = 'var(--text-muted)';
+                maxwellCtx.lineWidth = 1;
+                
+                maxwellCtx.beginPath();
+                maxwellCtx.moveTo(40, 20);
+                maxwellCtx.lineTo(40, h - 30);
+                maxwellCtx.lineTo(w - 20, h - 30);
+                maxwellCtx.stroke();
+
+                // Labels
+                maxwellCtx.fillStyle = 'var(--text-secondary)';
+                maxwellCtx.font = 'Outfit 0.75rem';
+                
+                maxwellCtx.save();
+                maxwellCtx.translate(15, h/2 - 10);
+                maxwellCtx.rotate(-Math.PI / 2);
+                maxwellCtx.textAlign = 'center';
+                maxwellCtx.fillText('Fraction of Molecules (N/Ntotal)', 0, 0);
+                maxwellCtx.restore();
+
+                maxwellCtx.textAlign = 'center';
+                maxwellCtx.fillText('Molecular Kinetic Energy (E)', w/2 + 10, h - 10);
+
+                // Drawing MB probability curve: y = a * x^0.5 * e^(-x / (T * scale))
+                const curvePoints = [];
+                const scale = Temp * 0.15; // stretch along x-axis
+                const amplitude = 3000 / Math.sqrt(Temp); // height normalize factor
+
+                for (let x = 40; x < w - 20; x++) {
+                    const energyValue = x - 40;
+                    if (energyValue === 0) continue;
+                    // MB calculation
+                    const yVal = amplitude * Math.sqrt(energyValue) * Math.exp(-energyValue / scale);
+                    const drawY = h - 30 - yVal;
+                    curvePoints.push({ x: x, y: drawY });
+                }
+
+                // Activation Energy line x position mapping
+                // Scale Ea (15-100 range) to fit energyValue coordinates (typically 0-250)
+                const eaMapX = 40 + Ea * 2.2; 
+
+                // Draw Reacting molecules Shaded area first
+                maxwellCtx.save();
+                maxwellCtx.beginPath();
+                
+                let startDrawingShaded = false;
+                curvePoints.forEach(pt => {
+                    if (pt.x >= eaMapX) {
+                        if (!startDrawingShaded) {
+                            // Start path on floor
+                            maxwellCtx.moveTo(pt.x, h - 30);
+                            maxwellCtx.lineTo(pt.x, pt.y);
+                            startDrawingShaded = true;
+                        } else {
+                            maxwellCtx.lineTo(pt.x, pt.y);
+                        }
+                    }
+                });
+                
+                if (startDrawingShaded) {
+                    maxwellCtx.lineTo(w - 20, h - 30);
+                    maxwellCtx.closePath();
+                    
+                    // Neon glowing orange gradient
+                    const shadedGrad = maxwellCtx.createLinearGradient(eaMapX, 0, w, 0);
+                    shadedGrad.addColorStop(0, 'rgba(255, 215, 0, 0.45)');
+                    shadedGrad.addColorStop(1, 'rgba(255, 0, 127, 0.05)');
+                    maxwellCtx.fillStyle = shadedGrad;
+                    maxwellCtx.fill();
+                }
+                maxwellCtx.restore();
+
+                // Draw MB Distribution Curve Path
+                maxwellCtx.strokeStyle = 'var(--accent-a)';
+                maxwellCtx.lineWidth = 3;
+                maxwellCtx.shadowBlur = 10;
+                maxwellCtx.shadowColor = 'rgba(0, 240, 255, 0.4)';
+                
+                maxwellCtx.beginPath();
+                curvePoints.forEach((pt, i) => {
+                    if (i === 0) maxwellCtx.moveTo(pt.x, pt.y);
+                    else maxwellCtx.lineTo(pt.x, pt.y);
+                });
+                maxwellCtx.stroke();
+                maxwellCtx.shadowBlur = 0; // reset glow
+
+                // Draw vertical Ea Threshold barrier line
+                maxwellCtx.save();
+                maxwellCtx.strokeStyle = state.arrhenius.catalyst ? 'var(--accent-purple)' : 'var(--accent-energy)';
+                maxwellCtx.lineWidth = 2.5;
+                maxwellCtx.setLineDash([4, 4]);
+                
+                maxwellCtx.shadowBlur = 10;
+                maxwellCtx.shadowColor = state.arrhenius.catalyst ? 'rgba(139, 92, 246, 0.6)' : 'rgba(255, 215, 0, 0.6)';
+
+                maxwellCtx.beginPath();
+                maxwellCtx.moveTo(eaMapX, 30);
+                maxwellCtx.lineTo(eaMapX, h - 30);
+                maxwellCtx.stroke();
+
+                // Text label
+                maxwellCtx.fillStyle = state.arrhenius.catalyst ? 'var(--accent-purple)' : 'var(--accent-energy)';
+                maxwellCtx.font = 'bold 0.8rem Outfit';
+                maxwellCtx.textAlign = 'left';
+                maxwellCtx.fillText(state.arrhenius.catalyst ? 'Ea (Catalyzed)' : 'Ea (Uncatalyzed)', eaMapX + 6, 45);
+
+                maxwellCtx.restore();
+
+
+                // ----------------------------------------
+                // B. Draw Potential Energy Profile Curve
+                // ----------------------------------------
+                energyCtx.clearRect(0, 0, wProfile, hProfile);
+
+                // Axis
+                energyCtx.strokeStyle = 'var(--text-muted)';
+                energyCtx.lineWidth = 1;
+                energyCtx.beginPath();
+                energyCtx.moveTo(40, 20);
+                energyCtx.lineTo(40, hProfile - 30);
+                energyCtx.lineTo(wProfile - 20, hProfile - 30);
+                energyCtx.stroke();
+
+                // Y-axis label
+                energyCtx.save();
+                energyCtx.translate(15, hProfile/2 - 10);
+                energyCtx.rotate(-Math.PI / 2);
+                energyCtx.fillStyle = 'var(--text-secondary)';
+                energyCtx.font = 'Outfit 0.75rem';
+                energyCtx.textAlign = 'center';
+                energyCtx.fillText('Potential Energy (PE)', 0, 0);
+                energyCtx.restore();
+
+                // X-axis label
+                energyCtx.textAlign = 'center';
+                energyCtx.fillText('Reaction Coordinate', wProfile/2 + 10, hProfile - 10);
+
+                // Reactant Level (flat starting step), Transition State peak, Product level (flat final step)
+                const reactY = 160;
+                const prodY = 190; // Exothermic reaction (products lower than reactants)
+                
+                // Catalyst lowers activation energy peak
+                const currentEa = state.arrhenius.catalyst ? Ea * 0.6 : Ea;
+                const peakY = reactY - currentEa * 1.35; 
+
+                // Start x, End x coordinates for mapping curves
+                const xStart = 40;
+                const xEnd = wProfile - 20;
+
+                // Draw standard potential energy curve
+                energyCtx.strokeStyle = '#fff';
+                energyCtx.lineWidth = 3;
+                energyCtx.shadowBlur = 8;
+                energyCtx.shadowColor = 'rgba(255, 255, 255, 0.2)';
+                energyCtx.beginPath();
+                energyCtx.moveTo(xStart, reactY);
+                
+                // Draw flat reactant coordinate
+                const xReactEnd = xStart + 50;
+                energyCtx.lineTo(xReactEnd, reactY);
+
+                // Draw Bezier peak transition to products
+                const xProdStart = xEnd - 50;
+                const peakX = (xReactEnd + xProdStart) / 2;
+                energyCtx.bezierCurveTo(xReactEnd + 40, reactY, peakX - 40, peakY, peakX, peakY);
+                energyCtx.bezierCurveTo(peakX + 40, peakY, xProdStart - 40, prodY, xProdStart, prodY);
+                
+                // Flat product line
+                energyCtx.lineTo(xEnd, prodY);
+                energyCtx.stroke();
+
+                // Draw dashed Uncatalyzed peak if Catalyst is ON
+                if (state.arrhenius.catalyst) {
+                    const rawPeakY = reactY - Ea * 1.35;
+                    
+                    energyCtx.save();
+                    energyCtx.strokeStyle = 'var(--text-muted)';
+                    energyCtx.lineWidth = 2;
+                    energyCtx.setLineDash([4, 4]);
+                    energyCtx.beginPath();
+                    energyCtx.moveTo(xReactEnd, reactY);
+                    energyCtx.bezierCurveTo(xReactEnd + 40, reactY, peakX - 40, rawPeakY, peakX, rawPeakY);
+                    energyCtx.bezierCurveTo(peakX + 40, rawPeakY, xProdStart - 40, prodY, xProdStart, prodY);
+                    energyCtx.stroke();
+                    energyCtx.restore();
+                }
+
+                // Draw Dimension Arrows & Labels
+                // 1. Reactant line extend dashed helper line to center
+                energyCtx.save();
+                energyCtx.strokeStyle = 'rgba(255,255,255,0.15)';
+                energyCtx.setLineDash([3, 3]);
+                energyCtx.beginPath();
+                energyCtx.moveTo(xReactEnd, reactY);
+                energyCtx.lineTo(peakX, reactY);
+                energyCtx.stroke();
+                energyCtx.restore();
+
+                // 2. Ea Arrow (Reactant baseline to Peak height)
+                energyCtx.save();
+                energyCtx.strokeStyle = state.arrhenius.catalyst ? 'var(--accent-purple)' : 'var(--accent-energy)';
+                energyCtx.lineWidth = 1.5;
+                
+                // Draw arrow lines
+                energyCtx.beginPath();
+                energyCtx.moveTo(peakX - 15, reactY);
+                energyCtx.lineTo(peakX - 15, peakY);
+                energyCtx.stroke();
+                
+                // Draw arrowheads
+                drawArrowhead(energyCtx, peakX - 15, peakY, 'up', state.arrhenius.catalyst ? 'var(--accent-purple)' : 'var(--accent-energy)');
+                drawArrowhead(energyCtx, peakX - 15, reactY, 'down', state.arrhenius.catalyst ? 'var(--accent-purple)' : 'var(--accent-energy)');
+                
+                energyCtx.fillStyle = state.arrhenius.catalyst ? 'var(--accent-purple)' : 'var(--accent-energy)';
+                energyCtx.font = 'bold 0.7rem Outfit';
+                energyCtx.textAlign = 'right';
+                energyCtx.fillText(`Ea = ${currentEa.toFixed(1)} kJ`, peakX - 22, (reactY + peakY)/2 + 4);
+                energyCtx.restore();
+
+                // 3. ΔH Arrow (Reactant to Product baseline)
+                energyCtx.save();
+                energyCtx.strokeStyle = 'var(--accent-a)';
+                energyCtx.lineWidth = 1.5;
+                
+                // Horizontal helper line for Product baseline
+                energyCtx.beginPath();
+                energyCtx.moveTo(xProdStart, prodY);
+                energyCtx.lineTo(peakX + 35, prodY);
+                energyCtx.stroke();
+
+                // Vertical arrow
+                energyCtx.beginPath();
+                energyCtx.moveTo(peakX + 30, reactY);
+                energyCtx.lineTo(peakX + 30, prodY);
+                energyCtx.stroke();
+
+                drawArrowhead(energyCtx, peakX + 30, prodY, 'down', 'var(--accent-a)');
+                drawArrowhead(energyCtx, peakX + 30, reactY, 'up', 'var(--accent-a)');
+
+                energyCtx.fillStyle = 'var(--accent-a)';
+                energyCtx.font = 'bold 0.7rem Outfit';
+                energyCtx.textAlign = 'left';
+                // Exothermic so delta H negative
+                energyCtx.fillText('ΔH = -30 kJ', peakX + 37, (reactY + prodY)/2 + 4);
+                energyCtx.restore();
+
+                // ----------------------------------------
+                // C. Calculate & Display Math metrics
+                // ----------------------------------------
+                const fractionVal = Math.exp(-(Ea * 1000) / (GAS_CONSTANT * Temp));
+                document.getElementById('lbl-arrhenius-fraction').innerHTML = (fractionVal * 100).toExponential(4) + "%";
+
+                const rateKVal = FREQUENCY_FACTOR * fractionVal;
+                document.getElementById('lbl-arrhenius-rate-k').innerHTML = rateKVal.toExponential(2);
+            }
+
+            function drawArrowhead(ctx, x, y, direction, color) {
+                ctx.save();
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                if (direction === 'up') {
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x - 4, y + 6);
+                    ctx.lineTo(x + 4, y + 6);
+                } else if (direction === 'down') {
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x - 4, y - 6);
+                    ctx.lineTo(x + 4, y - 6);
+                }
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // Bind Arrhenius visualizer slider actions
+            const arrheniusTempSlider = document.getElementById('slider-arrhenius-temp');
+            const arrheniusTempVal = document.getElementById('val-arrhenius-temp');
+            arrheniusTempSlider.addEventListener('input', (e) => {
+                state.arrhenius.temp = parseInt(e.target.value);
+                arrheniusTempVal.textContent = state.arrhenius.temp + " K";
+                drawArrheniusCurves();
+            });
+
+            const arrheniusEaSlider = document.getElementById('slider-arrhenius-ea');
+            const arrheniusEaVal = document.getElementById('val-arrhenius-ea');
+            arrheniusEaSlider.addEventListener('input', (e) => {
+                state.arrhenius.ea = parseInt(e.target.value);
+                arrheniusEaVal.textContent = state.arrhenius.ea.toFixed(1) + " kJ/mol";
+                drawArrheniusCurves();
+            });
+
+            const btnArrheniusCatalyst = document.getElementById('btn-arrhenius-catalyst');
+            btnArrheniusCatalyst.addEventListener('click', () => {
+                initAudio();
+                state.arrhenius.catalyst = !state.arrhenius.catalyst;
+                
+                if (state.arrhenius.catalyst) {
+                    btnArrheniusCatalyst.classList.add('btn-primary');
+                    btnArrheniusCatalyst.innerHTML = `Remove Catalyst`;
+                } else {
+                    btnArrheniusCatalyst.classList.remove('btn-primary');
+                    btnArrheniusCatalyst.innerHTML = `Add Catalyst`;
+                }
+                playSound('click');
+                drawArrheniusCurves();
+            });
+
+
+            // ==========================================
+            // 8. GLOBAL SOUND AND HELP MODALS
+            // ==========================================
+            
+            // Toggle Sound button handler
+            const btnSound = document.getElementById('sound-toggle');
+            const soundIcon = document.getElementById('sound-icon');
+            btnSound.addEventListener('click', () => {
+                initAudio();
+                state.audioEnabled = !state.audioEnabled;
+
+                if (state.audioEnabled) {
+                    btnSound.classList.add('btn-primary');
+                    btnSound.style.color = 'var(--accent-a)';
+                    btnSound.style.boxShadow = 'var(--glow-a)';
+                    // Speaker ON path SVG
+                    soundIcon.innerHTML = `
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    `;
+                    playSound('click');
+                } else {
+                    btnSound.classList.remove('btn-primary');
+                    btnSound.style.color = 'var(--text-secondary)';
+                    btnSound.style.boxShadow = 'none';
+                    // Speaker OFF path SVG
+                    soundIcon.innerHTML = `
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <line x1="23" y1="9" x2="17" y2="15"></line>
+                        <line x1="17" y1="9" x2="23" y2="15"></line>
+                    `;
+                }
+            });
+
+            // Toggle help modals
+            const helpToggle = document.getElementById('help-toggle');
+            const helpOverlay = document.getElementById('help-modal-overlay');
+            const helpClose = document.getElementById('btn-help-close');
+
+            helpToggle.addEventListener('click', () => {
+                initAudio();
+                helpOverlay.classList.add('active');
+                playSound('click');
+            });
+
+            helpClose.addEventListener('click', () => {
+                helpOverlay.classList.remove('active');
+                playSound('click');
+            });
+
+            // Default startup settings triggers
+            startSandboxLoop();
+        });
+    </script>
+</body>
+</html>
